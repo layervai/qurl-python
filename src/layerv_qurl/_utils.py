@@ -153,6 +153,7 @@ def default_user_agent() -> str:
 
 
 def validate_base_url(base_url: str) -> str:
+    """Normalize an HTTPS API URL or an HTTP URL for loopback development."""
     try:
         url = httpx.URL(base_url)
     except httpx.InvalidURL:
@@ -166,7 +167,7 @@ def validate_base_url(base_url: str) -> str:
             loopback = False
         if not loopback:
             raise ValueError("base_url must use HTTPS unless it targets loopback")
-    return base_url.rstrip("/")
+    return str(url).rstrip("/")
 
 
 def validate_id(value: str, name: str = "resource_id", *, sensitive: bool = False) -> str:

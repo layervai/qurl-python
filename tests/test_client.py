@@ -1299,7 +1299,9 @@ async def test_async_public_redeem_omits_auth_and_sends_idempotency() -> None:
 
 
 @pytest.mark.parametrize("client_type", [QURLClient, AsyncQURLClient])
-@pytest.mark.parametrize("base_url", ["http://api.example.com", "ftp://api.example.com", "/api"])
+@pytest.mark.parametrize(
+    "base_url", ["http://api.example.com", "http://10.0.0.1", "ftp://api.example.com", "/api", "https://"]
+)
 def test_client_rejects_unsafe_base_url(client_type, base_url):
     with pytest.raises(ValueError, match="base_url"):
         client_type(api_key="test-key", base_url=base_url)
@@ -1308,7 +1310,7 @@ def test_client_rejects_unsafe_base_url(client_type, base_url):
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "base_url",
-    ["https://api.example.com/", "http://localhost:8000", "http://127.0.0.1", "http://[::1]"],
+    ["HTTPS://api.example.com/", "http://localhost:8000", "http://127.0.0.2", "http://[::1]"],
 )
 async def test_client_accepts_https_or_loopback_base_url(base_url):
     with QURLClient(api_key="test-key", base_url=base_url):
