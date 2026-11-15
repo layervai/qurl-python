@@ -160,6 +160,8 @@ def validate_base_url(base_url: str) -> str:
         raise ValueError("base_url must be a valid HTTP or HTTPS URL") from None
     if url.scheme not in ("http", "https") or not url.host:
         raise ValueError("base_url must be a valid HTTP or HTTPS URL")
+    if url.userinfo or "?" in base_url or "#" in base_url:
+        raise ValueError("base_url must not include credentials, a query, or a fragment")
     if url.scheme == "http" and url.host != "localhost":
         try:
             loopback = ip_address(url.host).is_loopback
