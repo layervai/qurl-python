@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.6.2](https://github.com/layervai/qurl-python/compare/v0.6.1...v0.6.2) (2026-11-29)
+
+
+### Documentation
+
+* highlight qURL invisibility in PyPI summary ([#201](https://github.com/layervai/qurl-python/issues/201)) ([a60734f](https://github.com/layervai/qurl-python/commit/a60734fa52d7b8f4e59b5d329162960d32d81011))
+* lead README with qURL invisibility and controlled access ([#200](https://github.com/layervai/qurl-python/issues/200)) ([516187d](https://github.com/layervai/qurl-python/commit/516187d7daac9877d0b8dfacd6f1941ba0576996))
+
 ## [0.6.1](https://github.com/layervai/qurl-python/compare/v0.6.0...v0.6.1) (2026-11-17)
 
 
