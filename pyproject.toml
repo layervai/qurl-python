@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "qurl-python"
 version = "0.6.1"
-description = "Python SDK for qURL by LayerV: share a private app, API or file with a link you control. Expires, revocable, no public URL."
+description = "Python SDK for qURL by LayerV: keep apps invisible by default with OpenNHP; share access through expiring, revocable links."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"
