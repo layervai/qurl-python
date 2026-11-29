@@ -5,14 +5,25 @@
 [![Python](https://img.shields.io/pypi/pyversions/qurl-python)](https://pypi.org/project/qurl-python/)
 [![License](https://img.shields.io/github/license/layervai/qurl-python)](LICENSE)
 
-**Give someone (or an AI agent) a link to something private, from your Python code.**
-[qURL by LayerV](https://layerv.ai/qurl/) turns a private URL (a dashboard, an
-internal API, a preview running on your laptop) into a link you control. You
-choose how long it lasts and how many times it can be used, and you can revoke
-it at any time. The person you send it to just clicks. They need no account
-and no install.
+**Keep your app invisible by default. Share access with a qURL.**
 
-## What you can do in two minutes
+[qURL™ by LayerV](https://layerv.ai/qurl/) lets developers and AI agents share
+private apps, APIs, and files through access links they control. Powered by
+[OpenNHP](https://github.com/OpenNHP/opennhp), qURL gives a protected app
+**zero public port exposure**: scanners have no app port to discover or probe.
+Access is authorized before a recipient connects to the app.
+
+Use this [Python SDK](https://layerv.ai/sdk/) to bring that access control into
+your services, scripts, and agent tools. Set a link's redemption deadline,
+make it single-use, or revoke it without taking the app offline. Browser
+recipients open the link without a LayerV account or SDK installation; your
+app's own sign-in and the resource's access rules still apply.
+
+For that protection, keep the origin on localhost or a private network and
+use a compatible qURL Connector. SDK calls manage resources and links; they
+do not start a connector or close a separate public route to your app.
+
+## What you can do from Python
 
 | You want to… | Call |
 | --- | --- |
@@ -37,11 +48,14 @@ portal, resource = client.create_portal_for_url(
     valid_for="5m",
 )
 print(portal.link)             # send this link
+client.close()
 ```
 
 **App on your laptop?** Publish it first with the
 [qURL CLI](https://github.com/layervai/qurl-integrations/tree/main/apps/cli)
-(`qurl publish http://127.0.0.1:3000`, with no account needed). Then issue links here.
+(`qurl publish http://127.0.0.1:3000`, with no account needed). Use `qurl share`
+for a CLI-published resource. To issue links from Python, first configure a
+compatible resource for your SDK credential; see the [local preview workflow](#share-a-localhost-preview-from-python).
 
 ### For AI agents and tools
 
