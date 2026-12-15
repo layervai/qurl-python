@@ -86,6 +86,7 @@ from layerv_qurl._utils import (
     retry_delay,
     should_retry_transport,
     validate_alias,
+    validate_base_url,
     validate_create_input,
     validate_domain_input,
     validate_id,
@@ -95,6 +96,7 @@ from layerv_qurl._utils import (
     validate_portal_target_url,
     validate_required_string,
     validate_resource_locator,
+    validate_resource_name,
     validate_resource_qurl_ids,
     validate_update_input,
     validate_webhook_url,
@@ -175,7 +177,7 @@ class QURLClient:
 
         # Portal flow: protect a private URL once, then mint short-lived
         # portal links for it. Recipients need no LayerV credentials.
-        resource = client.protect_url("https://internal.example.com/dashboard")
+        resource = client.protect_url("https://internal.example.com/dashboard", name="Dashboard")
         portal = resource.create_portal(valid_for="5m")
         print(portal.link)  # Share this link
 
@@ -184,7 +186,7 @@ class QURLClient:
         print(handle.resource_url)
 
         # REST-shaped compatibility surface
-        result = client.create(target_url="https://example.com", expires_in="24h")
+        result = client.create(target_url="https://example.com", name="Example", expires_in="24h")
         access = client.resolve("at_k8xqp9h2sj9lx7r4a")
         qurl = client.extend(saved_crid, "7d")
         qurl = client.update(saved_crid, description="updated")
@@ -214,7 +216,7 @@ class QURLClient:
         if api_key is not None and not api_key.strip():
             raise ValueError("api_key must not be empty")
 
-        self._base_url = base_url.rstrip("/")
+        self._base_url = validate_base_url(base_url)
         self._api_key = api_key
         self._max_retries = max_retries
         self._user_agent = user_agent or default_user_agent()
@@ -248,6 +250,7 @@ class QURLClient:
         self,
         target_url: str,
         *,
+        name: str | None = None,
         description: str | None = None,
         tags: builtins.list[str] | None = None,
         custom_domain: str | None = None,
@@ -261,7 +264,7 @@ class QURLClient:
         Protect the URL once, then mint short-lived links for it with
         :meth:`ProtectedResource.create_portal`::
 
-            resource = client.protect_url("https://internal.example.com/dashboard")
+            resource = client.protect_url("https://internal.example.com/app", name="App")
             portal = resource.create_portal(valid_for="5m")
             share(portal.link)
 
@@ -272,6 +275,12 @@ class QURLClient:
 
         Args:
             target_url: The private URL to protect. Max length 2048.
+            name: Public name recipients see on the qURL page, in link
+                previews, and on their saved passkey (``description`` stays
+                a private owner note). Sent only when given, and needs a
+                qURL API version that accepts it. The API requires it when
+                this call creates a resource (HTTP 400 ``name_required``
+                otherwise) and ignores it when a resource is reused.
             description: Optional resource-level metadata. Max length 500.
             tags: Optional resource-level tags. Max 10 items.
             custom_domain: Custom domain already verified in LayerV.
@@ -286,6 +295,7 @@ class QURLClient:
             "/v1/resources",
             body=build_protect_body(
                 target_url=target_url,
+                name=name,
                 description=description,
                 tags=tags,
                 custom_domain=custom_domain,
@@ -375,6 +385,8 @@ class QURLClient:
         self,
         resource: ProtectedResource | str,
         *,
+        not_before: str | None = None,
+        expires_at: str | None = None,
         valid_for: str | timedelta | None = None,
         label: str | None = None,
         one_time_use: bool | None = None,
@@ -395,6 +407,11 @@ class QURLClient:
                 id string — the CRID a handle carries or that
                 :meth:`protect_url` returns. CRID-shaped IDs are validated
                 locally; the service validates other identifier forms.
+            not_before: Future opening time as an RFC 3339 timestamp.
+                An early attempt does not consume a single-use link.
+            expires_at: Absolute expiry as an RFC 3339 timestamp. With
+                ``not_before``, it also caps active sessions. Use it in
+                place of ``valid_for``.
             valid_for: How long the link stays valid — a duration string
                 (``"5m"``, ``"24h"``) or :class:`datetime.timedelta`. A
                 timedelta must be whole seconds and **at least one minute**;
@@ -449,6 +466,12 @@ class QURLClient:
             max_sessions=max_sessions,
             session_duration=session_duration,
         )
+        if expires_at is not None and "expires_in" in body:
+            raise ValueError("expires_at cannot be combined with valid_for")
+        if not_before is not None:
+            body["not_before"] = not_before
+        if expires_at is not None:
+            body["expires_at"] = expires_at
         resp = self._request(
             "POST",
             f"/v1/resources/{resource_id}/qurls",
@@ -463,6 +486,7 @@ class QURLClient:
         self,
         target_url: str,
         *,
+        name: str | None = None,
         valid_for: str | timedelta | None = None,
         label: str | None = None,
         one_time_use: bool | None = None,
@@ -480,10 +504,13 @@ class QURLClient:
         when you need the full server-populated resource metadata.
         Portal options match :meth:`create_portal`; ``target_url`` gets
         the same malformed-URL and embedded-credentials rejection as
-        :meth:`protect_url`.
+        :meth:`protect_url`. ``name`` is the public resource name, as on
+        :meth:`protect_url`; the API requires it when this call creates the
+        resource.
         """
         validate_optional_bool(private, "private")
         validate_portal_target_url(target_url)
+        validate_resource_name(name)
         body = build_portal_body(
             valid_for=valid_for,
             label=label,
@@ -492,6 +519,8 @@ class QURLClient:
             session_duration=session_duration,
         )
         body["target_url"] = target_url
+        if name is not None:
+            body["name"] = name
         if private is not None:
             body["private"] = private
         resp = self._request(
@@ -546,6 +575,7 @@ class QURLClient:
         self,
         target_url: str,
         *,
+        name: str | None = None,
         resource_type: str | None = None,
         expires_in: str | None = None,
         label: str | None = None,
@@ -574,6 +604,7 @@ class QURLClient:
 
         Args:
             target_url: The URL to protect. Max length 2048.
+            name: Public resource name, as on :meth:`protect_url`.
             resource_type: Resource type to create. Defaults to ``"url"``
                 server-side. Public callers usually omit this.
             expires_in: Duration string (e.g. ``"24h"``, ``"7d"``). The API
@@ -593,6 +624,7 @@ class QURLClient:
         """
         validate_create_input(
             target_url=target_url,
+            name=name,
             label=label,
             max_sessions=max_sessions,
             custom_domain=custom_domain,
@@ -601,6 +633,7 @@ class QURLClient:
             {
                 "type": resource_type,
                 "target_url": target_url,
+                "name": name,
                 "expires_in": expires_in,
                 "label": label,
                 "one_time_use": one_time_use,
@@ -941,6 +974,7 @@ class QURLClient:
             try:
                 validate_create_input(
                     target_url=item["target_url"],
+                    name=item.get("name"),
                     label=item.get("label"),
                     max_sessions=item.get("max_sessions"),
                     custom_domain=item.get("custom_domain"),
@@ -1059,6 +1093,7 @@ class QURLClient:
     def create_resource(
         self,
         *,
+        name: str | None = None,
         resource_type: str | None = None,
         target_url: str | None = None,
         description: str | None = None,
@@ -1079,9 +1114,13 @@ class QURLClient:
         ``resource_type`` serializes to the API's ``type`` request field.
         Tunnel resources use ``slug`` and may set ``find_or_create=True``.
         ``find_or_create=False`` is treated the same as omitting it because
-        the API default is false.
+        the API default is false. ``name`` is the public resource name, as
+        on :meth:`protect_url`; the API requires it when this call creates a
+        URL or tunnel resource and ignores it when ``find_or_create`` reuses
+        one.
         """
         validate_optional_bool(private, "private")
+        validate_resource_name(name)
         validate_alias(alias)
         if target_url is not None:
             validate_create_input(target_url=target_url, custom_domain=custom_domain)
@@ -1112,6 +1151,7 @@ class QURLClient:
         body = build_body(
             {
                 "private": private,
+                "name": name,
                 "type": resource_type,
                 "target_url": target_url,
                 "description": description,
@@ -1207,6 +1247,8 @@ class QURLClient:
         self,
         resource_id: str,
         *,
+        not_before: str | None = None,
+        expires_at: str | None = None,
         expires_in: str | None = None,
         label: str | None = None,
         one_time_use: bool | None = None,
@@ -1221,8 +1263,12 @@ class QURLClient:
         """
         validate_id(resource_id)
         validate_mint_input(label=label, max_sessions=max_sessions)
+        if expires_at is not None and expires_in is not None:
+            raise ValueError("expires_at cannot be combined with expires_in")
         body = build_body(
             {
+                "not_before": not_before,
+                "expires_at": expires_at,
                 "expires_in": expires_in,
                 "label": label,
                 "one_time_use": one_time_use,
@@ -1439,6 +1485,7 @@ class QURLClient:
             "/v1/webhooks",
             body=body,
             headers=idempotency_headers(idempotency_key),
+            retry=False,
         )
         return parse_webhook(resp)
 
@@ -1480,6 +1527,7 @@ class QURLClient:
             f"/v1/webhooks/{webhook_id}",
             body=body,
             headers=idempotency_headers(idempotency_key),
+            retry=False,
         )
         return parse_webhook(resp)
 
@@ -1497,6 +1545,7 @@ class QURLClient:
             "POST",
             f"/v1/webhooks/{webhook_id}/secret",
             headers=idempotency_headers(idempotency_key),
+            retry=False,
         )
         return parse_webhook(resp)
 
@@ -1691,6 +1740,7 @@ class QURLClient:
             "/v1/access-codes",
             body=body,
             headers=idempotency_headers(idempotency_key),
+            retry=False,
         )
         return parse_access_code(resp)
 
@@ -1950,7 +2000,7 @@ class QURLClient:
         and endpoint; it also widens the POST/PATCH set, so pass it with care.
 
         ``retry=False`` prevents an ambiguous transport failure from repeating
-        a mutation that has no server-side replay protection (resource sharing).
+        a mutation that has no server-side replay protection.
 
         ``include_auth=False`` is for public flows such as
         :meth:`redeem_access_code`, where the bearer token should stay off
@@ -2105,6 +2155,8 @@ class ProtectedResource:
     def create_portal(
         self,
         *,
+        not_before: str | None = None,
+        expires_at: str | None = None,
         valid_for: str | timedelta | None = None,
         label: str | None = None,
         one_time_use: bool | None = None,
@@ -2118,6 +2170,8 @@ class ProtectedResource:
         """
         return self._client.create_portal(
             self,
+            not_before=not_before,
+            expires_at=expires_at,
             valid_for=valid_for,
             label=label,
             one_time_use=one_time_use,

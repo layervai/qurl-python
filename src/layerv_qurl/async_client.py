@@ -85,6 +85,7 @@ from layerv_qurl._utils import (
     retry_delay,
     should_retry_transport,
     validate_alias,
+    validate_base_url,
     validate_create_input,
     validate_domain_input,
     validate_id,
@@ -94,6 +95,7 @@ from layerv_qurl._utils import (
     validate_portal_target_url,
     validate_required_string,
     validate_resource_locator,
+    validate_resource_name,
     validate_resource_qurl_ids,
     validate_update_input,
     validate_webhook_url,
@@ -175,12 +177,12 @@ class AsyncQURLClient:
         async def main():
             async with AsyncQURLClient(api_key="lv_live_xxx") as client:
                 # Portal flow
-                resource = await client.protect_url("https://internal.example.com")
+                resource = await client.protect_url("https://internal.example.com", name="App")
                 portal = await resource.create_portal(valid_for="5m")
                 handle = await client.enter_portal(portal.link)
 
                 # REST-shaped compatibility surface
-                result = await client.create(target_url="https://example.com")
+                result = await client.create(target_url="https://example.com", name="Example")
                 access = await client.resolve("at_k8xqp9h2sj9lx7r4a")
 
         asyncio.run(main())
@@ -203,7 +205,7 @@ class AsyncQURLClient:
         if api_key is not None and not api_key.strip():
             raise ValueError("api_key must not be empty")
 
-        self._base_url = base_url.rstrip("/")
+        self._base_url = validate_base_url(base_url)
         self._api_key = api_key
         self._max_retries = max_retries
         self._user_agent = user_agent or default_user_agent()
@@ -237,6 +239,7 @@ class AsyncQURLClient:
         self,
         target_url: str,
         *,
+        name: str | None = None,
         description: str | None = None,
         tags: builtins.list[str] | None = None,
         custom_domain: str | None = None,
@@ -251,7 +254,7 @@ class AsyncQURLClient:
         then mint short-lived links with
         :meth:`AsyncProtectedResource.create_portal`::
 
-            resource = await client.protect_url("https://internal.example.com")
+            resource = await client.protect_url("https://internal.example.com", name="Internal app")
             portal = await resource.create_portal(valid_for="5m")
         """
         resp = await self._request(
@@ -259,6 +262,7 @@ class AsyncQURLClient:
             "/v1/resources",
             body=build_protect_body(
                 target_url=target_url,
+                name=name,
                 description=description,
                 tags=tags,
                 custom_domain=custom_domain,
@@ -331,6 +335,8 @@ class AsyncQURLClient:
         self,
         resource: AsyncProtectedResource | str,
         *,
+        not_before: str | None = None,
+        expires_at: str | None = None,
         valid_for: str | timedelta | None = None,
         label: str | None = None,
         one_time_use: bool | None = None,
@@ -370,6 +376,12 @@ class AsyncQURLClient:
             max_sessions=max_sessions,
             session_duration=session_duration,
         )
+        if expires_at is not None and "expires_in" in body:
+            raise ValueError("expires_at cannot be combined with valid_for")
+        if not_before is not None:
+            body["not_before"] = not_before
+        if expires_at is not None:
+            body["expires_at"] = expires_at
         resp = await self._request(
             "POST",
             f"/v1/resources/{resource_id}/qurls",
@@ -384,6 +396,7 @@ class AsyncQURLClient:
         self,
         target_url: str,
         *,
+        name: str | None = None,
         valid_for: str | timedelta | None = None,
         label: str | None = None,
         one_time_use: bool | None = None,
@@ -398,6 +411,7 @@ class AsyncQURLClient:
         """
         validate_optional_bool(private, "private")
         validate_portal_target_url(target_url)
+        validate_resource_name(name)
         body = build_portal_body(
             valid_for=valid_for,
             label=label,
@@ -406,6 +420,8 @@ class AsyncQURLClient:
             session_duration=session_duration,
         )
         body["target_url"] = target_url
+        if name is not None:
+            body["name"] = name
         if private is not None:
             body["private"] = private
         resp = await self._request(
@@ -438,6 +454,7 @@ class AsyncQURLClient:
         self,
         target_url: str,
         *,
+        name: str | None = None,
         resource_type: str | None = None,
         expires_in: str | None = None,
         label: str | None = None,
@@ -462,6 +479,7 @@ class AsyncQURLClient:
 
         Args:
             target_url: The URL to protect. Max length 2048.
+            name: Public resource name, as on :meth:`QURLClient.protect_url`.
             resource_type: Resource type to create. Defaults to ``"url"``
                 server-side. Public callers usually omit this.
             expires_in: Duration string (e.g. ``"24h"``, ``"7d"``). The API
@@ -481,6 +499,7 @@ class AsyncQURLClient:
         """
         validate_create_input(
             target_url=target_url,
+            name=name,
             label=label,
             max_sessions=max_sessions,
             custom_domain=custom_domain,
@@ -489,6 +508,7 @@ class AsyncQURLClient:
             {
                 "type": resource_type,
                 "target_url": target_url,
+                "name": name,
                 "expires_in": expires_in,
                 "label": label,
                 "one_time_use": one_time_use,
@@ -828,6 +848,7 @@ class AsyncQURLClient:
             try:
                 validate_create_input(
                     target_url=item["target_url"],
+                    name=item.get("name"),
                     label=item.get("label"),
                     max_sessions=item.get("max_sessions"),
                     custom_domain=item.get("custom_domain"),
@@ -945,6 +966,7 @@ class AsyncQURLClient:
     async def create_resource(
         self,
         *,
+        name: str | None = None,
         resource_type: str | None = None,
         target_url: str | None = None,
         description: str | None = None,
@@ -963,9 +985,11 @@ class AsyncQURLClient:
         Tunnel resources use ``slug`` and may set ``find_or_create=True``.
 
         ``find_or_create=False`` is treated the same as omitting it because
-        the API default is false.
+        the API default is false. ``name`` is the public resource name, as
+        on :meth:`QURLClient.protect_url`.
         """
         validate_optional_bool(private, "private")
+        validate_resource_name(name)
         validate_alias(alias)
         if target_url is not None:
             validate_create_input(target_url=target_url, custom_domain=custom_domain)
@@ -996,6 +1020,7 @@ class AsyncQURLClient:
         body = build_body(
             {
                 "private": private,
+                "name": name,
                 "type": resource_type,
                 "target_url": target_url,
                 "description": description,
@@ -1087,6 +1112,8 @@ class AsyncQURLClient:
         self,
         resource_id: str,
         *,
+        not_before: str | None = None,
+        expires_at: str | None = None,
         expires_in: str | None = None,
         label: str | None = None,
         one_time_use: bool | None = None,
@@ -1098,8 +1125,12 @@ class AsyncQURLClient:
         """Mint a qURL against an existing resource."""
         validate_id(resource_id)
         validate_mint_input(label=label, max_sessions=max_sessions)
+        if expires_at is not None and expires_in is not None:
+            raise ValueError("expires_at cannot be combined with expires_in")
         body = build_body(
             {
+                "not_before": not_before,
+                "expires_at": expires_at,
                 "expires_in": expires_in,
                 "label": label,
                 "one_time_use": one_time_use,
@@ -1316,6 +1347,7 @@ class AsyncQURLClient:
             "/v1/webhooks",
             body=body,
             headers=idempotency_headers(idempotency_key),
+            retry=False,
         )
         return parse_webhook(resp)
 
@@ -1357,6 +1389,7 @@ class AsyncQURLClient:
             f"/v1/webhooks/{webhook_id}",
             body=body,
             headers=idempotency_headers(idempotency_key),
+            retry=False,
         )
         return parse_webhook(resp)
 
@@ -1374,6 +1407,7 @@ class AsyncQURLClient:
             "POST",
             f"/v1/webhooks/{webhook_id}/secret",
             headers=idempotency_headers(idempotency_key),
+            retry=False,
         )
         return parse_webhook(resp)
 
@@ -1569,6 +1603,7 @@ class AsyncQURLClient:
             "/v1/access-codes",
             body=body,
             headers=idempotency_headers(idempotency_key),
+            retry=False,
         )
         return parse_access_code(resp)
 
@@ -1834,7 +1869,7 @@ class AsyncQURLClient:
         and endpoint; it also widens the POST/PATCH set, so pass it with care.
 
         ``retry=False`` prevents an ambiguous transport failure from repeating
-        a mutation that has no server-side replay protection (resource sharing).
+        a mutation that has no server-side replay protection.
 
         ``include_auth=False`` is for public flows such as
         :meth:`redeem_access_code`, where the bearer token should stay off
@@ -1991,6 +2026,8 @@ class AsyncProtectedResource:
     async def create_portal(
         self,
         *,
+        not_before: str | None = None,
+        expires_at: str | None = None,
         valid_for: str | timedelta | None = None,
         label: str | None = None,
         one_time_use: bool | None = None,
@@ -2004,6 +2041,8 @@ class AsyncProtectedResource:
         """
         return await self._client.create_portal(
             self,
+            not_before=not_before,
+            expires_at=expires_at,
             valid_for=valid_for,
             label=label,
             one_time_use=one_time_use,

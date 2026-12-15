@@ -1,5 +1,70 @@
 # Changelog
 
+## [0.6.2](https://github.com/layervai/qurl-python/compare/v0.6.1...v0.6.2) (2026-11-29)
+
+
+### Documentation
+
+* highlight qURL invisibility in PyPI summary ([#201](https://github.com/layervai/qurl-python/issues/201)) ([a60734f](https://github.com/layervai/qurl-python/commit/a60734fa52d7b8f4e59b5d329162960d32d81011))
+* lead README with qURL invisibility and controlled access ([#200](https://github.com/layervai/qurl-python/issues/200)) ([516187d](https://github.com/layervai/qurl-python/commit/516187d7daac9877d0b8dfacd6f1941ba0576996))
+
+## [0.6.1](https://github.com/layervai/qurl-python/compare/v0.6.0...v0.6.1) (2026-11-17)
+
+
+### Bug Fixes
+
+* stop retries for writes without replay protection ([#194](https://github.com/layervai/qurl-python/issues/194)) ([26d2c5c](https://github.com/layervai/qurl-python/commit/26d2c5c5d770deb79e03f30fc1e9b24b8d6b3304))
+
+## [0.6.0](https://github.com/layervai/qurl-python/compare/v0.5.1...v0.6.0) (2026-11-15)
+
+
+### ⚠ BREAKING CHANGES
+
+* Use HTTPS for remote base URLs. Plain HTTP remains available for local development on loopback.
+
+### Bug Fixes
+
+* require secure SDK base URLs ([#192](https://github.com/layervai/qurl-python/issues/192)) ([0446c5b](https://github.com/layervai/qurl-python/commit/0446c5b48e6d02ef50034548c7eeaeaa42f41216))
+
+## [0.5.1](https://github.com/layervai/qurl-python/compare/v0.5.0...v0.5.1) (2026-11-15)
+
+
+### Features
+
+* support scheduled invitations ([#190](https://github.com/layervai/qurl-python/issues/190)) ([8222a63](https://github.com/layervai/qurl-python/commit/8222a636d1d82811ee9841df6e0facbc75ce99b1))
+
+## [0.5.0](https://github.com/layervai/qurl-python/compare/v0.4.0...v0.5.0) (2026-11-07)
+
+
+### ⚠ BREAKING CHANGES
+
+* send the required public resource name ([#185](https://github.com/layervai/qurl-python/issues/185))
+* list_access_codes no longer accepts limit or cursor, and list_access_codes_all no longer accepts page_size. The API does not support these parameters. Remove them from calls.
+* **client:** adopt the kind-first credential API ([#133](https://github.com/layervai/qurl-python/issues/133))
+
+### Features
+
+* align resource identity and sharing with Go SDK ([#169](https://github.com/layervai/qurl-python/issues/169)) ([91018dd](https://github.com/layervai/qurl-python/commit/91018dd645613e4a5d506eab620597f29a4bff6e))
+* **client:** adopt the kind-first credential API ([#133](https://github.com/layervai/qurl-python/issues/133)) ([b5c579b](https://github.com/layervai/qurl-python/commit/b5c579b67fbad0d2c9989a404cf3c9c4dd0d3101))
+* paginate the contract list APIs in both clients ([#174](https://github.com/layervai/qurl-python/issues/174)) ([0a8f7e4](https://github.com/layervai/qurl-python/commit/0a8f7e43f13a3a90776d48e9715a75959cee083f))
+* send the required public resource name ([#185](https://github.com/layervai/qurl-python/issues/185)) ([0ea8726](https://github.com/layervai/qurl-python/commit/0ea8726d9f5c8f2eb9c6604fe8a66e79aa8f9206))
+
+
+### Bug Fixes
+
+* avoid replaying uncertain POST and PATCH operations ([#177](https://github.com/layervai/qurl-python/issues/177)) ([717f8ec](https://github.com/layervai/qurl-python/commit/717f8ecd61ae8a8b7bd1b9dd1780436debd8405d)), closes [#71](https://github.com/layervai/qurl-python/issues/71) [#20](https://github.com/layervai/qurl-python/issues/20)
+* **ci:** allow generated release PR titles ([#189](https://github.com/layervai/qurl-python/issues/189)) ([ebfe45d](https://github.com/layervai/qurl-python/commit/ebfe45d469cdafeaa7f753b2cf7ffefa38a278e2))
+* match the unpaginated access-code list contract ([#178](https://github.com/layervai/qurl-python/issues/178)) ([8254f75](https://github.com/layervai/qurl-python/commit/8254f75ff5d7efd7978e9e258dfc1f1d8e5bdf54))
+* redact invalid resolve tokens before transport ([#171](https://github.com/layervai/qurl-python/issues/171)) ([b7f3546](https://github.com/layervai/qurl-python/commit/b7f3546978b5a40fc603211731158bac739346ed))
+* require the LangChain Python 3.14 import fix ([#175](https://github.com/layervai/qurl-python/issues/175)) ([9a7f274](https://github.com/layervai/qurl-python/commit/9a7f2745b43261b64fee943907ad8ae1753ddd47))
+* validate connector lookups by immutable slug ([#168](https://github.com/layervai/qurl-python/issues/168)) ([2b68486](https://github.com/layervai/qurl-python/commit/2b68486b32a8b24ff2486640f0cd8541ff962350))
+* validate single-token management IDs before transport ([#172](https://github.com/layervai/qurl-python/issues/172)) ([2b40d5d](https://github.com/layervai/qurl-python/commit/2b40d5dd3826cb8c42a556e11b103660872a07aa))
+
+
+### Documentation
+
+* explain qURL sharing workflows in Python ([#167](https://github.com/layervai/qurl-python/issues/167)) ([4770030](https://github.com/layervai/qurl-python/commit/47700308e531bb9e7507a45c6d68038d663a4a85))
+
 ## [0.4.0](https://github.com/layervai/qurl-python/compare/v0.3.0...v0.4.0) (2026-10-08)
 
 
