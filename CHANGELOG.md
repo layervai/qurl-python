@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.3](https://github.com/layervai/qurl-python/compare/v0.6.2...v0.6.3) (2026-12-15)
+
+
+### Features
+
+* add account-sync APIs and resource link defaults ([#187](https://github.com/layervai/qurl-python/issues/187)) ([f863b5d](https://github.com/layervai/qurl-python/commit/f863b5dff04ba4616890819ca20d46780f7d49a8))
+
 ## [0.6.2](https://github.com/layervai/qurl-python/compare/v0.6.1...v0.6.2) (2026-11-29)
 
 
