@@ -468,3 +468,16 @@ async def test_bad_write_input_rejected_locally(client, method, kwargs):
     args = ("r_1",) if method == "update_resource" else ()
     with pytest.raises(ValueError):
         await invoke(getattr(client, method), *args, **kwargs)
+
+
+@pytest.mark.parametrize("failure", [httpx.ReadError("lost response"), 503])
+@respx.mock
+async def test_clear_does_not_replay_an_uncertain_write(client, failure):
+    route = respx.delete(f"{BASE_URL}/v1/me/received-history")
+    if isinstance(failure, int):
+        route.respond(failure, json={"error": {"status": failure, "code": "x", "title": "x"}})
+    else:
+        route.mock(side_effect=failure)
+    with pytest.raises((QURLError, QURLNetworkError)):
+        await invoke(client.clear_received_history)
+    assert route.call_count == 1

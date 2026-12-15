@@ -1879,10 +1879,11 @@ class QURLClient:
         """Clear the received-link history regardless of version. JWT auth is required.
 
         The service sets ``cleared_at`` so other devices do not save older
-        entries again. A 409 from racing clears is retried like a 503.
+        entries again. Only a 409 from racing clears is retried.
+        Repeating a successful clear could remove newer links.
         """
         resp = self._request(
-            "DELETE", "/v1/me/received-history", retry_statuses=frozenset({409})
+            "DELETE", "/v1/me/received-history", retry_only_on=frozenset({409})
         )
         return parse_received_history(resp)
 
@@ -1967,7 +1968,7 @@ class QURLClient:
         headers: dict[str, str] | None = None,
         include_auth: bool = True,
         retry: bool = True,
-        retry_statuses: frozenset[int] = frozenset(),
+        retry_only_on: frozenset[int] | None = None,
     ) -> Any:
         return self._raw_request(
             method,
@@ -1978,7 +1979,7 @@ class QURLClient:
             headers=headers,
             include_auth=include_auth,
             retry=retry,
-            retry_statuses=retry_statuses,
+            retry_only_on=retry_only_on,
         )[0]
 
     def _raw_request(
@@ -1992,12 +1993,12 @@ class QURLClient:
         headers: dict[str, str] | None = None,
         include_auth: bool = True,
         retry: bool = True,
-        retry_statuses: frozenset[int] = frozenset(),
+        retry_only_on: frozenset[int] | None = None,
     ) -> tuple[Any, dict[str, Any] | None]:
         """Issue an HTTP request and parse the JSON envelope.
 
-        ``retry_statuses`` adds statuses that are safe to repeat for this method
-        and endpoint; it also widens the POST/PATCH set, so pass it with care.
+        ``retry_only_on`` replaces the default retry statuses and disables
+        transport retries when the outcome of a write is uncertain.
 
         ``retry=False`` prevents an ambiguous transport failure from repeating
         a mutation that has no server-side replay protection.
@@ -2046,6 +2047,7 @@ class QURLClient:
         ensure_mutation_idempotency(method, request_headers)
 
         max_retries = self._max_retries if retry else 0
+        transport_retries = max_retries if retry_only_on is None else 0
         for attempt in range(max_retries + 1):
             if attempt > 0:
                 delay = retry_delay(attempt, last_error)
@@ -2064,13 +2066,13 @@ class QURLClient:
                 )
             except httpx.TimeoutException as exc:
                 logger.debug("%s %s timed out", method, url)
-                if attempt < max_retries and should_retry_transport(method, exc):
+                if attempt < transport_retries and should_retry_transport(method, exc):
                     last_error = exc
                     continue
                 raise QURLTimeoutError(str(exc), cause=exc) from exc
             except httpx.TransportError as exc:
                 logger.debug("%s %s transport error: %s", method, url, exc)
-                if attempt < max_retries and should_retry_transport(method, exc):
+                if attempt < transport_retries and should_retry_transport(method, exc):
                     last_error = exc
                     continue
                 raise QURLNetworkError(str(exc), cause=exc) from exc
@@ -2100,11 +2102,13 @@ class QURLClient:
             err = parse_error(response)
             # 429-only for POST/PATCH: resolve can consume tokens and PATCH
             # can extend expiry before an error response.
-            retryable = (
+            retryable: set[int] | frozenset[int] = (
                 RETRYABLE_STATUS_NON_IDEMPOTENT
                 if method in {"POST", "PATCH"}
                 else RETRYABLE_STATUS
-            ) | retry_statuses
+            )
+            if retry_only_on is not None:
+                retryable = retry_only_on
             if response.status_code in retryable and attempt < max_retries:
                 last_error = err
                 continue
