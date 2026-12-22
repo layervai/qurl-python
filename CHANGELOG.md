@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.4](https://github.com/layervai/qurl-python/compare/v0.6.3...v0.6.4) (2026-12-22)
+
+
+### Features
+
+* verify managed link issuance in sync and async clients ([#205](https://github.com/layervai/qurl-python/issues/205)) ([70e1c92](https://github.com/layervai/qurl-python/commit/70e1c92f6d2c62b7020e8aeeb2d5fa78bf4c57c8))
+
 ## [0.6.3](https://github.com/layervai/qurl-python/compare/v0.6.2...v0.6.3) (2026-12-15)
 
 
