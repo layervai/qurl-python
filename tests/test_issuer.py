@@ -110,7 +110,12 @@ async def test_missing_proof_no_retry():
     assert len(calls) == 2 and all(item["include_issuer_proof"] for item in calls)
 
 
-def test_custom_hosts_and_replay_bound():
-    body: dict[str, Any] = {"items": [{}] * 26}
-    assert _issuer.prepare("https://api.layerv.ai", "POST", "/v1/qurls/batch", body) == (body, None)
+@pytest.mark.parametrize("count", [25, 26, 100])
+def test_managed_batches_and_custom_hosts(count):
+    body: dict[str, Any] = {"items": [{}] * count}
+    prepared, env = _issuer.prepare("https://api.layerv.ai", "POST", "/v1/qurls/batch", body)
+    assert env == "prod"
+    assert prepared == {"items": [{"include_issuer_proof": True}] * count}
+    assert body == {"items": [{}] * count}
+    assert _issuer.prepare("https://local.test", "POST", "/v1/qurls/batch", body) == (body, None)
     assert _issuer.prepare("https://api.layerv.ai.example", "POST", "/v1/qurls", {}) == ({}, None)

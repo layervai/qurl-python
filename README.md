@@ -661,7 +661,6 @@ fails, check the issuance result before you retry. The server may have created
 a link. Use a current OpenSSL build with hybrid ML-KEM support for HTTPS.
 The SDK retains the system TLS policy and any supplied HTTP client.
 
-For verified batches, send at most 25 items. Larger batches retain the previous
-response without proofs because the server limits replay storage. The SDK
-does not split a request or discard its idempotency key. Custom API hosts
-also keep the previous behavior.
+Managed batches request proofs for all items, up to the API limit of 100.
+The SDK sends one request with one idempotency key. Custom API hosts
+retain their existing behavior.
