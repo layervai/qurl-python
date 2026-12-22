@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 import httpx
 
+from layerv_qurl import _issuer
 from layerv_qurl._pagination import async_pages
 from layerv_qurl._utils import (
     DEFAULT_BASE_URL,
@@ -1906,6 +1907,7 @@ class AsyncQURLClient:
         want, leave the status out of ``allow_statuses`` and let the
         normal retry logic handle it.
         """
+        body, issuer = _issuer.prepare(self._base_url, method, path, body)
         url = f"{self._base_url}{path}"
         last_error: Exception | None = None
         request_headers = dict(self._base_headers)
@@ -1966,6 +1968,8 @@ class AsyncQURLClient:
                     # QURLError already captures "the body wasn't a
                     # parseable envelope" as its detail.
                     raise parse_error(response) from None
+                if issuer and response.status_code < 400:
+                    _issuer.verify(issuer, path, envelope.get("data"))
                 return envelope.get("data"), envelope.get("meta")
 
             err = parse_error(response)

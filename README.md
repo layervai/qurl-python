@@ -651,3 +651,17 @@ Both clients require HTTPS for `base_url`. Plain HTTP is allowed only for
 ## License
 
 MIT
+
+### Issuer verification
+
+The synchronous and asynchronous clients check the ECDSA and ML-DSA-65 signatures
+before returning new links from the LayerV production and Sandbox APIs. They
+use embedded public keys and the proof in the same response. If verification
+fails, check the issuance result before you retry. The server may have created
+a link. Use a current OpenSSL build with hybrid ML-KEM support for HTTPS.
+The SDK retains the system TLS policy and any supplied HTTP client.
+
+For verified batches, send at most 25 items. Larger batches retain the previous
+response without proofs because the server limits replay storage. The SDK
+does not split a request or discard its idempotency key. Custom API hosts
+also keep the previous behavior.
