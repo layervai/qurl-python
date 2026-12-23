@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.5](https://github.com/layervai/qurl-python/compare/v0.6.4...v0.6.5) (2026-12-23)
+
+
+### Bug Fixes
+
+* verify all managed batch items without splitting requests ([#207](https://github.com/layervai/qurl-python/issues/207)) ([8cd9327](https://github.com/layervai/qurl-python/commit/8cd932745adfe2392622aac82b7a6a69e86967b4))
+
 ## [0.6.4](https://github.com/layervai/qurl-python/compare/v0.6.3...v0.6.4) (2026-12-22)
 
 
