@@ -95,9 +95,6 @@ def prepare(
     if not env or method != "POST":
         return body, None
     if path == "/v1/qurls/batch" and body:
-        # Every batch uses an idempotency key. The server bounds proof replay to 25.
-        if len(body["items"]) > 25:
-            return body, None
         return {**body, "items": [dict(i, include_issuer_proof=True) for i in body["items"]]}, env
     if path == "/v1/qurls" or _PATH.fullmatch(path):
         return {**(body or {}), "include_issuer_proof": True}, env
