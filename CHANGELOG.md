@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.6](https://github.com/layervai/qurl-python/compare/v0.6.5...v0.6.6) (2027-01-01)
+
+
+### Bug Fixes
+
+* **ci:** restrict token permissions and clean up client tests ([#209](https://github.com/layervai/qurl-python/issues/209)) ([43bd7d8](https://github.com/layervai/qurl-python/commit/43bd7d87b4dce8d004bbec03cedea6684f1ac35b))
+
 ## [0.6.5](https://github.com/layervai/qurl-python/compare/v0.6.4...v0.6.5) (2026-12-23)
 
 
