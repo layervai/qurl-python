@@ -7,14 +7,13 @@ import json
 import logging
 import uuid
 from datetime import datetime
+from importlib import import_module
 from unittest.mock import patch
 
 import httpx
 import pytest
 import respx
 
-import layerv_qurl
-import layerv_qurl.types as qurl_types
 from layerv_qurl import (
     AsyncQURLClient,
     QURLClient,
@@ -23,6 +22,7 @@ from layerv_qurl import (
     QURLTimeoutError,
 )
 from layerv_qurl._utils import (
+    _require_max_sessions_in_range,
     build_query_params,
     build_string_list,
     ensure_mutation_idempotency,
@@ -41,7 +41,7 @@ from layerv_qurl.types import (
     Domain,
     Webhook,
 )
-from tests.client_support import _ERR_429, _ERR_503, _QUOTA_OK, BASE_URL
+from tests.client_support import BASE_URL, ERR_429, ERR_503, QUOTA_OK
 
 # --- Constructor tests ---
 
@@ -72,10 +72,12 @@ def test_native_agent_http_lifecycle_is_not_exposed() -> None:
         assert not hasattr(client_type, "bootstrap_agent")
         assert "/v1/agent/bootstrap" not in inspect.getsource(client_type)
 
+    package = import_module("layerv_qurl")
+    types = import_module("layerv_qurl.types")
     for type_name in ("AgentBootstrapOutput", "NHPServerPeerInfo"):
-        assert type_name not in layerv_qurl.__all__
-        assert not hasattr(layerv_qurl, type_name)
-        assert not hasattr(qurl_types, type_name)
+        assert type_name not in package.__all__
+        assert not hasattr(package, type_name)
+        assert not hasattr(types, type_name)
 
 
 def test_retired_credential_request_fields_are_not_exposed() -> None:
@@ -85,7 +87,7 @@ def test_retired_credential_request_fields_are_not_exposed() -> None:
             assert retired not in source
 
     for retired in ("purpose", "tunnel_slug"):
-        assert not hasattr(qurl_types.APIKey(key_id="k", key_prefix="p", name="n"), retired)
+        assert not hasattr(APIKey(key_id="k", key_prefix="p", name="n"), retired)
 
 
 def test_repr_masks_api_key() -> None:
@@ -225,8 +227,8 @@ def test_injected_http_client_gets_auth_headers() -> None:
 def test_retry_success_after_429(retry_client: QURLClient) -> None:
     route = respx.get(f"{BASE_URL}/v1/quota")
     route.side_effect = [
-        httpx.Response(429, json=_ERR_429),
-        httpx.Response(200, json=_QUOTA_OK),
+        httpx.Response(429, json=ERR_429),
+        httpx.Response(200, json=QUOTA_OK),
     ]
 
     with patch("layerv_qurl.client.time.sleep"):
@@ -240,9 +242,9 @@ def test_retry_success_after_429(retry_client: QURLClient) -> None:
 def test_retry_exhausted_raises_last_error(retry_client: QURLClient) -> None:
     route = respx.get(f"{BASE_URL}/v1/quota")
     route.side_effect = [
-        httpx.Response(503, json=_ERR_503),
-        httpx.Response(503, json=_ERR_503),
-        httpx.Response(503, json=_ERR_503),
+        httpx.Response(503, json=ERR_503),
+        httpx.Response(503, json=ERR_503),
+        httpx.Response(503, json=ERR_503),
     ]
 
     with patch("layerv_qurl.client.time.sleep"), pytest.raises(QURLError) as exc_info:
@@ -259,9 +261,9 @@ def test_retry_after_header_respected(retry_client: QURLClient) -> None:
         httpx.Response(
             429,
             headers={"Retry-After": "5"},
-            json=_ERR_429,
+            json=ERR_429,
         ),
-        httpx.Response(200, json=_QUOTA_OK),
+        httpx.Response(200, json=QUOTA_OK),
     ]
 
     with patch("layerv_qurl.client.time.sleep") as mock_sleep:
@@ -278,9 +280,9 @@ def test_retry_after_capped_at_30s(retry_client: QURLClient) -> None:
         httpx.Response(
             429,
             headers={"Retry-After": "120"},
-            json=_ERR_429,
+            json=ERR_429,
         ),
-        httpx.Response(200, json=_QUOTA_OK),
+        httpx.Response(200, json=QUOTA_OK),
     ]
 
     with patch("layerv_qurl.client.time.sleep") as mock_sleep:
@@ -313,9 +315,9 @@ def test_retry_after_http_date_falls_back_to_exponential_backoff(
             429,
             # Valid RFC 7231 HTTP-date format — the SDK should NOT parse this.
             headers={"Retry-After": "Wed, 21 Oct 2026 07:28:00 GMT"},
-            json=_ERR_429,
+            json=ERR_429,
         ),
-        httpx.Response(200, json=_QUOTA_OK),
+        httpx.Response(200, json=QUOTA_OK),
     ]
 
     with patch("layerv_qurl.client.time.sleep") as mock_sleep:
@@ -330,7 +332,6 @@ def test_retry_after_http_date_falls_back_to_exponential_backoff(
     mock_sleep.assert_called_once()
     (call_arg,) = mock_sleep.call_args.args
     assert isinstance(call_arg, float)
-    assert call_arg > 0
     # Must NOT be the literal 0 or any absurdly large value — just
     # bounded by the retry_delay() cap at 30s.
     assert 0 < call_arg <= 30.0
@@ -355,9 +356,9 @@ async def test_async_retry_after_http_date_falls_back_to_exponential_backoff() -
             httpx.Response(
                 429,
                 headers={"Retry-After": "Wed, 21 Oct 2026 07:28:00 GMT"},
-                json=_ERR_429,
+                json=ERR_429,
             ),
-            httpx.Response(200, json=_QUOTA_OK),
+            httpx.Response(200, json=QUOTA_OK),
         ]
 
         with patch("layerv_qurl.async_client.asyncio.sleep") as mock_sleep:
@@ -383,7 +384,7 @@ async def test_async_retry_after_http_date_falls_back_to_exponential_backoff() -
 def test_post_does_not_retry_on_503(retry_client: QURLClient) -> None:
     """POST /v1/qurls must not retry on 5xx even when retries are configured."""
     route = respx.post(f"{BASE_URL}/v1/qurls").mock(
-        return_value=httpx.Response(503, json=_ERR_503),
+        return_value=httpx.Response(503, json=ERR_503),
     )
 
     with patch("layerv_qurl.client.time.sleep"), pytest.raises(QURLError) as exc_info:
@@ -400,7 +401,7 @@ def test_post_still_retries_on_429(retry_client: QURLClient) -> None:
     """POST retries on 429 specifically (rate limits are safe to retry)."""
     route = respx.post(f"{BASE_URL}/v1/qurls")
     route.side_effect = [
-        httpx.Response(429, json=_ERR_429),
+        httpx.Response(429, json=ERR_429),
         httpx.Response(
             201,
             json={
@@ -457,7 +458,7 @@ def test_post_network_retry_reuses_auto_idempotency_key(
 @respx.mock
 def test_auto_idempotency_applies_to_supported_mutations(client: QURLClient) -> None:
     quota_route = respx.get(f"{BASE_URL}/v1/quota").mock(
-        return_value=httpx.Response(200, json=_QUOTA_OK)
+        return_value=httpx.Response(200, json=QUOTA_OK)
     )
     customer_route = respx.patch(f"{BASE_URL}/v1/customer").mock(
         return_value=httpx.Response(
@@ -509,7 +510,7 @@ def test_ensure_mutation_idempotency_preserves_explicit_header() -> None:
 def test_patch_retry_reuses_auto_idempotency_key(retry_client: QURLClient) -> None:
     route = respx.patch(f"{BASE_URL}/v1/qurls/r_abc123def45")
     route.side_effect = [
-        httpx.Response(429, json=_ERR_429),
+        httpx.Response(429, json=ERR_429),
         httpx.Response(
             200,
             json={
@@ -568,7 +569,7 @@ async def test_writes_without_replay_protection_dispatch_once(
     kwargs: dict[str, str | list[str]],
 ) -> None:
     route = respx.request(method, f"{BASE_URL}{path}").mock(
-        return_value=httpx.Response(429, headers={"Retry-After": "0"}, json=_ERR_429),
+        return_value=httpx.Response(429, headers={"Retry-After": "0"}, json=ERR_429),
     )
     with pytest.raises(RateLimitError):
         getattr(retry_client, operation)(*args, **kwargs)
@@ -596,7 +597,7 @@ async def test_async_post_does_not_retry_on_503() -> None:
     client = AsyncQURLClient(api_key="lv_live_test", base_url=BASE_URL, max_retries=2)
     try:
         route = respx.post(f"{BASE_URL}/v1/qurls").mock(
-            return_value=httpx.Response(503, json=_ERR_503),
+            return_value=httpx.Response(503, json=ERR_503),
         )
 
         with (
@@ -619,7 +620,7 @@ async def test_async_patch_retry_reuses_auto_idempotency_key() -> None:
     try:
         route = respx.patch(f"{BASE_URL}/v1/qurls/r_abc")
         route.side_effect = [
-            httpx.Response(429, json=_ERR_429),
+            httpx.Response(429, json=ERR_429),
             httpx.Response(
                 200,
                 json={
@@ -1047,22 +1048,20 @@ def test_require_max_sessions_in_range_rejects_bool() -> None:
     The rejection is already exercised indirectly via batch bool-
     counts tests, but a direct unit test makes the intent explicit.
     """
-    import layerv_qurl._utils as utils
-
     # `True` and `False` are type-compatible with `int` in Python (bool
     # is a subclass of int), so mypy doesn't need a type ignore — the
     # test exercises a RUNTIME check that catches what the type system
     # can't.
     with pytest.raises(ValueError, match="max_sessions"):
-        utils._require_max_sessions_in_range(True)
+        _require_max_sessions_in_range(True)
     with pytest.raises(ValueError, match="max_sessions"):
-        utils._require_max_sessions_in_range(False)
+        _require_max_sessions_in_range(False)
     # Sanity: plain ints still pass through.
-    utils._require_max_sessions_in_range(0)
-    utils._require_max_sessions_in_range(500)
-    utils._require_max_sessions_in_range(1000)
+    _require_max_sessions_in_range(0)
+    _require_max_sessions_in_range(500)
+    _require_max_sessions_in_range(1000)
     # And None (the "not provided" sentinel) is still a no-op.
-    utils._require_max_sessions_in_range(None)
+    _require_max_sessions_in_range(None)
 
 
 # ---- Error type/instance exposure, detail fallback, legacy message ---------

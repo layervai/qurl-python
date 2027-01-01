@@ -15,7 +15,7 @@ from layerv_qurl.errors import (
 from layerv_qurl.types import (
     AccessToken,
 )
-from tests.client_support import _ERR_503, BASE_URL, _qurl_item
+from tests.client_support import BASE_URL, ERR_503, _qurl_item
 
 if TYPE_CHECKING:
     from layerv_qurl import AsyncQURLClient, QURLClient
@@ -274,7 +274,7 @@ def test_resolve_stable_idempotency_key_can_cross_caller_retries(
 ) -> None:
     route = respx.post(f"{BASE_URL}/v1/resolve")
     route.side_effect = [
-        httpx.Response(503, json=_ERR_503),
+        httpx.Response(503, json=ERR_503),
         httpx.Response(
             200,
             json={

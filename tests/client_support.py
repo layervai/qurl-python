@@ -6,7 +6,7 @@ from typing import Any
 
 BASE_URL = "https://api.test.layerv.ai"
 
-_ERR_429 = {
+ERR_429 = {
     "error": {
         "status": 429,
         "code": "rate_limited",
@@ -14,7 +14,7 @@ _ERR_429 = {
         "detail": "Slow down",
     },
 }
-_ERR_503 = {
+ERR_503 = {
     "error": {
         "status": 503,
         "code": "unavailable",
@@ -22,7 +22,7 @@ _ERR_503 = {
         "detail": "Down",
     },
 }
-_QUOTA_OK = {
+QUOTA_OK = {
     "data": {
         "plan": "growth",
         "period_start": "2026-03-01T00:00:00Z",

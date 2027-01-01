@@ -257,13 +257,10 @@ def test_create_portal_fails_closed_on_malformed_response(client: QURLClient) ->
 
 
 def test_create_portal_rejects_foreign_handle(client: QURLClient) -> None:
-    other = QURLClient(api_key="lv_live_other", base_url=BASE_URL, max_retries=0)
-    try:
+    with QURLClient(api_key="lv_live_other", base_url=BASE_URL, max_retries=0) as other:
         resource = other.resource_by_id("r_abc123def45")
         with pytest.raises(ValueError, match="bound to a different client"):
             client.create_portal(resource)
-    finally:
-        other.close()
 
 
 def test_create_portal_rejects_wrong_handle_class(client: QURLClient) -> None:
