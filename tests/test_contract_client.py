@@ -11,7 +11,6 @@ import httpx
 import pytest
 import respx
 
-import layerv_qurl.types as qurl_types
 from layerv_qurl import (
     AsyncQURLClient,
     QURLClient,
@@ -26,6 +25,7 @@ from layerv_qurl.errors import (
 )
 from layerv_qurl.types import (
     APIKey,
+    CredentialClaim,
 )
 from tests.client_support import BASE_URL
 
@@ -83,7 +83,7 @@ def test_create_api_key_mints_connector_enrollment_token(client: QURLClient) -> 
         name="prod-dashboard enrollment",
         kind="enrollment_token",
         target="connector",
-        claims=[qurl_types.CredentialClaim(type="connector", id="prod-dashboard")],
+        claims=[CredentialClaim(type="connector", id="prod-dashboard")],
         expires_in="2h",
     )
 
@@ -98,7 +98,7 @@ def test_create_api_key_mints_connector_enrollment_token(client: QURLClient) -> 
     # The server assigns enrollment-token scopes; sending them is a 400.
     assert "scopes" not in body
     assert key.target == "connector"
-    assert key.claims == [qurl_types.CredentialClaim(type="connector", id="prod-dashboard")]
+    assert key.claims == [CredentialClaim(type="connector", id="prod-dashboard")]
 
 
 def test_create_api_key_rejects_mismatched_scopes(client: QURLClient) -> None:
@@ -120,7 +120,7 @@ def test_create_api_key_rejects_mismatched_scopes(client: QURLClient) -> None:
         client.create_api_key(
             name="durable",
             scopes=["qurl:read"],
-            claims=[qurl_types.CredentialClaim(type="connector", id="prod-dashboard")],
+            claims=[CredentialClaim(type="connector", id="prod-dashboard")],
         )
 
 

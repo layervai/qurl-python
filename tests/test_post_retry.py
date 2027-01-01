@@ -8,7 +8,7 @@ import pytest
 import respx
 
 from layerv_qurl import AsyncQURLClient, QURLClient, QURLError, QURLNetworkError, QURLTimeoutError
-from tests.client_support import _QUOTA_OK, BASE_URL
+from tests.client_support import BASE_URL, QUOTA_OK
 
 pytestmark = pytest.mark.asyncio
 CREATE_OK = {
@@ -123,7 +123,7 @@ async def test_post_rate_limit_can_still_retry(retrying_client):
 @respx.mock
 async def test_get_can_still_retry_a_read_timeout(retrying_client):
     route = respx.get(BASE_URL + "/v1/quota")
-    route.side_effect = [httpx.ReadTimeout("response lost"), httpx.Response(200, json=_QUOTA_OK)]
+    route.side_effect = [httpx.ReadTimeout("response lost"), httpx.Response(200, json=QUOTA_OK)]
     result = await invoke(retrying_client.get_quota)
     assert result.plan == "growth"
     assert route.call_count == 2
